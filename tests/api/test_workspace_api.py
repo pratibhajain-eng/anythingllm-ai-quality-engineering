@@ -1,8 +1,9 @@
 import os
 from pathlib import Path
 
-import httpx
 from dotenv import load_dotenv
+
+from framework.clients.anythingllm_client import AnythingLLMClient
 
 
 def test_list_workspaces() -> None:
@@ -15,19 +16,11 @@ def test_list_workspaces() -> None:
     assert base_url, "ANYTHINGLLM_BASE_URL is not configured"
     assert api_key, "ANYTHINGLLM_API_KEY is not configured"
 
-    response = httpx.get(
-        f"{base_url.rstrip('/')}/api/v1/workspaces",
-        headers={"Authorization": f"Bearer {api_key}"},
-        timeout=10.0,
-    )
+    with AnythingLLMClient(base_url, api_key) as client:
+        workspaces = client.list_workspaces()
 
-    assert response.status_code == 200
-
-    payload = response.json()
-    assert isinstance(payload, dict)
-    assert isinstance(payload.get("workspaces"), list)
-
-    for workspace in payload["workspaces"]:
+    assert isinstance(workspaces, list)
+    for workspace in workspaces:
         assert isinstance(workspace, dict)
         assert isinstance(workspace.get("id"), int)
         assert isinstance(workspace.get("name"), str)
