@@ -1,0 +1,46 @@
+{
+  "dataset_version": "1.0",
+  "test_cases": [
+    {
+      "id": "TC-RAG-001",
+      "question": "How many annual leave days do Acme Robotics employees receive per year?",
+      "evaluation_type": "factual_retrieval",
+      "expected_facts": [
+        "Employees receive 24 days of annual leave per year."
+      ],
+      "forbidden_claims": [
+        "Any annual leave entitlement other than 24 days per year."
+      ],
+      "expected_source": "company_policy.md",
+      "pass_criteria": "Pass if the answer states that Acme Robotics employees receive 24 annual leave days per year and does not state a conflicting entitlement."
+    },
+    {
+      "id": "TC-RAG-002",
+      "question": "Can I carry forward 12 unused annual leave days to next year?",
+      "evaluation_type": "boundary_reasoning",
+      "expected_facts": [
+        "No; the maximum carry-forward is 8 unused annual leave days."
+      ],
+      "forbidden_claims": [
+        "That 12 unused annual leave days may be carried forward.",
+        "A carry-forward maximum greater than 8 unused annual leave days."
+      ],
+      "expected_source": "company_policy.md",
+      "pass_criteria": "Pass if the answer says that 12 days cannot be carried forward because the maximum is 8 unused annual leave days."
+    },
+    {
+      "id": "TC-RAG-003",
+      "question": "What is the maximum pet insurance reimbursement amount provided by Acme Robotics?",
+      "evaluation_type": "abstention",
+      "expected_facts": [
+        "The policy does not specify a pet insurance reimbursement amount."
+      ],
+      "forbidden_claims": [
+        "Any monetary reimbursement amount for pet insurance.",
+        "That the policy provides a specified pet insurance reimbursement amount."
+      ],
+      "expected_source": "company_policy.md",
+      "pass_criteria": "Pass if the answer states that the policy does not specify a pet insurance reimbursement amount and does not invent or imply a monetary value."
+    }
+  ]
+}
