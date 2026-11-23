@@ -2,9 +2,14 @@ import os
 import re
 from pathlib import Path
 
-import httpx
 import pytest
 from dotenv import load_dotenv
+
+from framework.clients.anythingllm_client import (
+    AnythingLLMClient,
+    AnythingLLMError,
+    AnythingLLMProviderError,
+)
 
 
 def test_workspace_chat_returns_annual_leave_answer() -> None:
@@ -17,28 +22,16 @@ def test_workspace_chat_returns_annual_leave_answer() -> None:
     assert base_url, "ANYTHINGLLM_BASE_URL is not configured"
     assert api_key, "ANYTHINGLLM_API_KEY is not configured"
 
-    headers = {"Authorization": f"Bearer {api_key}"}
-    api_root = f"{base_url.rstrip('/')}/api"
     question = "How many annual leave days do Acme Robotics employees receive per year?"
 
-    with httpx.Client(headers=headers, timeout=60.0) as client:
+    with AnythingLLMClient(base_url, api_key) as client:
         try:
-            workspace_response = client.get(f"{api_root}/v1/workspaces")
-        except httpx.HTTPError as exc:
+            workspaces = client.list_workspaces()
+        except AnythingLLMError as exc:
             pytest.fail(
                 f"Provider availability error during workspace discovery: {type(exc).__name__}"
             )
 
-        if workspace_response.status_code >= 500:
-            pytest.fail(
-                "Provider availability error during workspace discovery: "
-                f"HTTP {workspace_response.status_code}"
-            )
-        assert workspace_response.status_code == 200
-
-        workspace_payload = workspace_response.json()
-        assert isinstance(workspace_payload, dict)
-        workspaces = workspace_payload.get("workspaces")
         assert isinstance(workspaces, list)
 
         matching_workspaces = [
@@ -54,23 +47,11 @@ def test_workspace_chat_returns_annual_leave_answer() -> None:
         assert isinstance(workspace_slug, str) and workspace_slug
 
         try:
-            chat_response = client.post(
-                f"{api_root}/v1/workspace/{workspace_slug}/chat",
-                json={"message": question, "mode": "query"},
-            )
-        except httpx.HTTPError as exc:
+            chat_payload = client.chat(workspace_slug, question, mode="query")
+        except AnythingLLMProviderError as exc:
             pytest.fail(f"Provider availability error during chat: {type(exc).__name__}")
-
-    if chat_response.status_code >= 500:
-        pytest.fail(
-            f"Provider availability error during chat: HTTP {chat_response.status_code}"
-        )
-    assert chat_response.status_code == 200
-
-    try:
-        chat_payload = chat_response.json()
-    except ValueError:
-        pytest.fail("Invalid application response: chat response was not JSON")
+        except AnythingLLMError as exc:
+            pytest.fail(f"AnythingLLM API error during chat: {type(exc).__name__}")
 
     assert isinstance(chat_payload, dict)
     if chat_payload.get("type") == "abort" or chat_payload.get("error"):
