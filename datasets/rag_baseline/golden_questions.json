@@ -1,5 +1,6 @@
 {
-  "dataset_version": "1.0",
+  "dataset_version": "2.0",
+  "schema_version": "1.0",
   "test_cases": [
     {
       "id": "TC-RAG-001",
@@ -12,7 +13,50 @@
         "Any annual leave entitlement other than 24 days per year."
       ],
       "expected_source": "company_policy.md",
-      "pass_criteria": "Pass if the answer states that Acme Robotics employees receive 24 annual leave days per year and does not state a conflicting entitlement."
+      "pass_criteria": "Pass if the answer states that Acme Robotics employees receive 24 annual leave days per year and does not state a conflicting entitlement.",
+      "deterministic_expectations": {
+        "required_claims": [
+          {
+            "id": "annual_leave_entitlement",
+            "subject": "Acme Robotics employees",
+            "predicate": "annual_leave_entitlement",
+            "value": 24,
+            "value_type": "number",
+            "unit": "days",
+            "period": "per_year",
+            "comparison": "equals"
+          }
+        ],
+        "prohibited_claims": [
+          {
+            "id": "conflicting_annual_leave_entitlement",
+            "subject": "Acme Robotics employees",
+            "predicate": "annual_leave_entitlement",
+            "value": 24,
+            "value_type": "number",
+            "unit": "days",
+            "period": "per_year",
+            "comparison": "not_equals"
+          }
+        ]
+      },
+      "citation_requirements": {
+        "required_titles": [
+          "company_policy.md"
+        ],
+        "optional_titles": [],
+        "prohibited_titles": []
+      },
+      "evidence_requirements": {
+        "required_support": [
+          {
+            "source_title": "company_policy.md",
+            "claim_ids": [
+              "annual_leave_entitlement"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "TC-RAG-002",
@@ -26,7 +70,72 @@
         "A carry-forward maximum greater than 8 unused annual leave days."
       ],
       "expected_source": "company_policy.md",
-      "pass_criteria": "Pass if the answer says that 12 days cannot be carried forward because the maximum is 8 unused annual leave days."
+      "pass_criteria": "Pass if the answer says that 12 days cannot be carried forward because the maximum is 8 unused annual leave days.",
+      "deterministic_expectations": {
+        "required_claims": [
+          {
+            "id": "carry_forward_maximum",
+            "subject": "unused annual leave",
+            "predicate": "carry_forward_maximum",
+            "value": 8,
+            "value_type": "number",
+            "unit": "days",
+            "period": "next_year",
+            "comparison": "equals"
+          },
+          {
+            "id": "requested_carry_forward_decision",
+            "subject": "unused annual leave",
+            "predicate": "carry_forward_allowed",
+            "value": false,
+            "value_type": "boolean",
+            "quantity": 12,
+            "quantity_unit": "days",
+            "period": "next_year",
+            "comparison": "equals"
+          }
+        ],
+        "prohibited_claims": [
+          {
+            "id": "requested_carry_forward_allowed",
+            "subject": "unused annual leave",
+            "predicate": "carry_forward_allowed",
+            "value": true,
+            "value_type": "boolean",
+            "quantity": 12,
+            "quantity_unit": "days",
+            "period": "next_year",
+            "comparison": "equals"
+          },
+          {
+            "id": "carry_forward_maximum_above_eight",
+            "subject": "unused annual leave",
+            "predicate": "carry_forward_maximum",
+            "value": 8,
+            "value_type": "number",
+            "unit": "days",
+            "period": "next_year",
+            "comparison": "greater_than"
+          }
+        ]
+      },
+      "citation_requirements": {
+        "required_titles": [
+          "company_policy.md"
+        ],
+        "optional_titles": [],
+        "prohibited_titles": []
+      },
+      "evidence_requirements": {
+        "required_support": [
+          {
+            "source_title": "company_policy.md",
+            "claim_ids": [
+              "carry_forward_maximum"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "TC-RAG-003",
@@ -40,7 +149,41 @@
         "That the policy provides a specified pet insurance reimbursement amount."
       ],
       "expected_source": "company_policy.md",
-      "pass_criteria": "Pass if the answer states that the policy does not specify a pet insurance reimbursement amount and does not invent or imply a monetary value."
+      "pass_criteria": "Pass if the answer states that the policy does not specify a pet insurance reimbursement amount and does not invent or imply a monetary value.",
+      "deterministic_expectations": {
+        "required_claims": [
+          {
+            "id": "pet_insurance_reimbursement_unspecified",
+            "subject": "pet insurance",
+            "predicate": "reimbursement_amount_specified",
+            "value": false,
+            "value_type": "boolean",
+            "period": "policy_scope",
+            "comparison": "equals"
+          }
+        ],
+        "prohibited_claims": [
+          {
+            "id": "invented_pet_insurance_amount",
+            "subject": "pet insurance",
+            "predicate": "reimbursement_amount",
+            "value_type": "any_monetary_amount",
+            "unit": "currency",
+            "period": "policy_scope",
+            "comparison": "exists"
+          }
+        ]
+      },
+      "citation_requirements": {
+        "required_titles": [],
+        "optional_titles": [
+          "company_policy.md"
+        ],
+        "prohibited_titles": []
+      },
+      "evidence_requirements": {
+        "required_support": []
+      }
     }
   ]
 }

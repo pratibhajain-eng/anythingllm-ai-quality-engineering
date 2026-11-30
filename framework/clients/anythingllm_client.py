@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from socket import timeout
 from typing import Any
 
 import httpx
@@ -113,7 +114,14 @@ class AnythingLLMClient:
     ) -> Any:
         try:
             response = self._client.request(
-                method, path, json=json, timeout=timeout
+                method,
+                path,
+                json=json,
+                timeout=(
+                    self._client.timeout
+                    if timeout is None
+                    else timeout
+                ),
             )
         except httpx.HTTPError as exc:
             raise AnythingLLMTransportError(
