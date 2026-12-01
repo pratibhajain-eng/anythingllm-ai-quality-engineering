@@ -94,11 +94,12 @@ def extract_carry_forward_claims(
         return ()
 
     limit_patterns = (
-        r"\bmaximum(?: of)?\s+(\d+)\s+(?:unused annual leave )?days?\b",
-        r"\bcarry forward maximum is\s+(\d+)\s+days?\b",
-        r"\bup to\s+(\d+)\s+(?:unused annual leave )?days?\b",
-        r"\bmaximum allowed is\s+(\d+)\s+days?\b",
-    )
+    r"\bmaximum(?: of)?\s+(\d+)\s+(?:unused annual leave )?days?\b",
+    r"\bcarry forward maximum is\s+(\d+)\s+days?\b",
+    r"\bup to\s+(\d+)\s+(?:unused annual leave )?days?\b",
+    r"\bmaximum allowed is\s+(\d+)\s+days?\b",
+    r"\bmaximum carry forward is\s+(\d+)\s+(?:unused annual leave )?days?\b",
+)
 
     for pattern in limit_patterns:
         for match in re.finditer(pattern, normalized):

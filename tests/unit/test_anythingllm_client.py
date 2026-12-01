@@ -99,3 +99,28 @@ def test_unexplained_server_error_remains_api_error():
     with make_client(handler) as client:
         with pytest.raises(AnythingLLMAPIError):
             client.chat("qa-rag", "question")
+
+@pytest.mark.parametrize(
+    "message, expected_category",
+    [
+        ("Model unavailable", "MODEL_UNAVAILABLE"),
+        ("Quota exceeded", "QUOTA_OR_RATE_LIMIT"),
+        ("Invalid API key", "PROVIDER_AUTHENTICATION_ERROR"),
+        ("Request timed out", "PROVIDER_TIMEOUT"),
+        ("Unexpected upstream error", "UNKNOWN_PROVIDER_ERROR"),
+    ],
+)
+
+def test_provider_error_classification(
+    message, expected_category
+):
+    with pytest.raises(
+        AnythingLLMProviderError,
+        match=expected_category,
+    ):
+        AnythingLLMClient._raise_for_explicit_provider_error(
+            {
+                "type": "abort",
+                "error": message,
+            }
+        )

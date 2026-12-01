@@ -6,6 +6,7 @@ from socket import timeout
 from typing import Any
 
 import httpx
+import re
 
 
 class AnythingLLMError(Exception):
@@ -156,8 +157,98 @@ class AnythingLLMClient:
             return None
 
     @staticmethod
-    def _raise_for_explicit_provider_error(payload: dict[str, Any]) -> None:
-        if payload.get("type") == "abort" or payload.get("error"):
-            raise AnythingLLMProviderError(
-                "AnythingLLM explicitly reported a provider error"
+    def _raise_for_explicit_provider_error(
+        payload: dict[str, Any],
+    ) -> None:
+
+        if payload.get("type") != "abort" and not payload.get("error"):
+            return
+
+        error = (
+            payload.get("error")
+            or payload.get("message")
+            or payload.get("textResponse")
+            or "No provider error details available"
+        )
+
+        if isinstance(error, dict):
+            error = error.get("message") or error.get("code") or "Unknown error"
+
+        message = str(error)
+        normalized = message.lower()
+
+        if any(
+            term in normalized
+            for term in (
+                "model unavailable",
+                "model is unavailable",
+                "model not found",
+                "model is not found",
+                "model is not available",
+                "not supported for generatecontent",
             )
+        ) or (
+            "model" in normalized
+            and "not found" in normalized
+        ):
+            category = "MODEL_UNAVAILABLE"
+
+        elif any(
+            term in normalized
+            for term in (
+                "quota",
+                "resource_exhausted",
+                "rate limit",
+                "too many requests",
+                "429",
+            )
+        ):
+            category = "QUOTA_OR_RATE_LIMIT"
+
+        elif any(
+            term in normalized
+            for term in (
+                "invalid api key",
+                "api key not valid",
+                "unauthorized",
+                "authentication",
+                "permission denied",
+            )
+        ):
+            category = "PROVIDER_AUTHENTICATION_ERROR"
+
+        elif any(
+            term in normalized
+            for term in (
+                "timeout",
+                "timed out",
+                "deadline exceeded",
+            )
+        ):
+            category = "PROVIDER_TIMEOUT"
+
+        else:
+            category = "UNKNOWN_PROVIDER_ERROR"
+
+        # Redact common credential formats.
+        message = re.sub(
+            r"AIza[A-Za-z0-9_-]{20,}",
+            "[REDACTED]",
+            message,
+        )
+
+        message = re.sub(
+            r"(?i)bearer\s+\S+",
+            "Bearer [REDACTED]",
+            message,
+        )
+
+        message = re.sub(
+            r"(?i)(api[_ -]?key|token|key)\s*[=:]\s*[^\s&,;]+",
+            r"\1=[REDACTED]",
+            message,
+        )
+
+        raise AnythingLLMProviderError(
+            f"{category}: {message[:1000]}"
+        )
