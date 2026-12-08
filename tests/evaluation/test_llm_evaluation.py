@@ -1,5 +1,7 @@
 """Validate LLM judge behaviour using controlled answers."""
 
+from urllib import request
+
 from framework.clients.anythingllm_client import AnythingLLMClient
 from framework.adapters.anythingllm_adapter import normalize_chat_response
 from framework.evaluation.deterministic_evaluator import evaluate
@@ -15,6 +17,9 @@ from framework.evaluation.dataset_loader import load_dataset
 from framework.evaluation.llm_judge import LLMJudge
 from framework.evaluation.response_models import RAGResponse
 
+from framework.reporting.result_collector import (
+    collect_evaluation_result,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -91,6 +96,7 @@ def test_judge_accuracy(
     case_index,
     answer,
     expected_verdict,
+    request,
 ):
 
     test_case = DATASET.test_cases[case_index]
@@ -98,6 +104,18 @@ def test_judge_accuracy(
     response = RAGResponse(answer=answer)
 
     result = judge.evaluate(response, test_case)
+
+    request.node.evaluation_data = {
+    "category": "judge_validation",
+    "test_case_id": test_case.id,
+    "scenario": request.node.callspec.id,
+    "question": test_case.question,
+    "expected_facts": test_case.expected_facts,
+    "forbidden_claims": test_case.forbidden_claims,
+    "actual_answer": answer,
+    "expected_verdict": expected_verdict,
+    "llm_judge": result.model_dump(mode="json"),
+    }
 
     print(f"\nQuestion: {test_case.question}")
     print(f"Answer: {answer}")
@@ -143,6 +161,7 @@ def test_compare_evaluators(
     judge,
     rag_workspace,
     test_case,
+    request,
 ):
 
     client, slug = rag_workspace
@@ -159,11 +178,26 @@ def test_compare_evaluators(
         response,
         test_case,
     )
+    
+    request.node.evaluation_data = collect_evaluation_result(
+    test_case,
+    response,
+    deterministic_result,
+    )
 
     judge_result = judge.evaluate(
         response,
         test_case,
     )
+
+    report_data = collect_evaluation_result(
+    test_case,
+    response,
+    deterministic_result,
+    judge_result,
+)
+
+    request.node.evaluation_data = report_data
 
     print(f"\nTest case: {test_case.id}")
     print(f"Question: {test_case.question}")
@@ -185,4 +219,27 @@ def test_compare_evaluators(
     print("\nLLM Judge result:")
     print(judge_result.model_dump_json(indent=2))
 
-    assert judge_result.verdict == "PASS"
+    all_checks = (
+    deterministic_result.claim_results
+    + deterministic_result.citation_results
+    + deterministic_result.evidence_results
+    )
+
+    failed_checks = [
+        check
+        for check in all_checks
+        if check.status.value == "FAIL"
+    ]
+
+    errors = [
+        f"{check.check_id}: {check.reason}"
+        for check in failed_checks
+    ]
+
+    if judge_result.verdict != "PASS":
+        errors.append(
+            f"LLM Judge: {judge_result.verdict} - "
+            f"{judge_result.reason}"
+        )
+
+    assert not errors, "\n".join(errors)

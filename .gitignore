@@ -224,3 +224,4 @@ __pycache__/
 .env
 test-results/
 playwright-report/
+/reports/
